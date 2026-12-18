@@ -1,0 +1,83 @@
+# Instructions for AI agents and humans: draw.io flowcharts
+
+# draw.io flowcharts: make them, keep them clean
+
+Works on **uncompressed** `.drawio` files in any repository. One config file per project (`flowchart.config.json`); everything else is shared by all projects.
+
+`<skill>` below means the folder that holds these tools (this repository, wherever it was cloned or copied). Run every command **from the project root**.
+
+## 0. One-time setup
+
+1. **Per machine:** `cd <skill> && npm install` (installs Playwright for the visual check). Chrome and Node must be installed, and the check needs internet (it loads the draw.io viewer from `viewer.diagrams.net`).
+2. **Per project:** `python <skill>/scripts/init.py path/to/flowchart.drawio` (options: `--docs-copy other/copy.drawio`, `--loopback-pattern REGEX`, `--legend-prefix lg`). This writes `flowchart.config.json`. Commit that file.
+3. Run `python <skill>/scripts/check.py --list` (page table), then `python <skill>/scripts/check.py`. Fix what it reports. Only for findings you have looked at and decided are intentional: `python <skill>/scripts/check.py --update-baseline`, then commit `flowchart.baseline.txt` and say why in the commit message.
+4. Tell teammates: in draw.io desktop, **File > Properties > untick "Compressed"**. Compressed files cannot be read by the tools; the check fails on them.
+
+### Config keys (`flowchart.config.json`)
+
+| Key | Meaning |
+|---|---|
+| `master` | the .drawio file you edit (required) |
+| `docsCopy` | optional second copy that must stay byte-identical (use `sync.py`) |
+| `baseline` | accepted findings file (default `flowchart.baseline.txt`) |
+| `loopbackIdPattern` | regex for ids of junction/merged loop-back edges the check should ignore (empty = none) |
+| `legendIdPrefixes` | ids starting with these are legend shapes and are ignored (e.g. `["lg"]`) |
+| `minLastSegment`, `minFirstSegment`, `minShapeGap` | spacing limits in px (30 / 20 / 22) |
+| `decisionsNeedYesNo` | `false` if your diamonds legitimately have other exits |
+| `playwrightDirs` | extra folders (relative to the project) whose `node_modules` hold Playwright |
+
+## 1. Starting a flowchart for a system that has none
+
+1. Read the code / UI to list the screens and features. Plan **one page per screen or feature**, plus a page 1 overview that links to them.
+2. Copy `<skill>/templates/starter.drawio` into the project and build on it. It shows every shape kind with the right style, a labelled Yes/No decision, and a straight REQUEST/RESPONSE database pair. Save it **uncompressed**.
+3. Draw real steps (what the user does, what the system checks, what is saved), not just screen names. Every decision gets Yes and No. Every input that can fail gets an error output and a way back.
+4. Give every cell a short readable id with a per-section prefix (`a_save`, `d_chk`); pages get stable ids (`page1`, `page2`). Never reuse an id on a page.
+5. Run `dbfix.py`, then `check.py`, then look at screenshots (`check.py --shots N`) before committing.
+6. Check the chart against the real app/UI afterwards. The tool cannot tell whether the steps are true.
+
+## 2. Drawing rules
+
+1. **No diagonals.** Straight, or exactly one bend (L-shape). No Z-shapes: align the shapes instead of adding bends.
+2. **Arrows never cross a shape** that isn't their source or target, and never run along a shape's border.
+3. **Every diamond has exactly two exits, labelled Yes and No** (a label may continue: "No: stay on page").
+4. **Database arrows** between a process box and a cylinder (`shape=cylinder3`) are a **straight, parallel REQUEST / RESPONSE pair**. After moving a box or cylinder, run `dbfix.py`.
+5. **Arrows that go to the same shape merge in a T** (one shared last segment). Deliberate merged loop-back groups are allowed if the project defines them with `loopbackIdPattern`.
+6. **Labels are not touched by any line** and don't sit on other labels. Move a label with the edge's offset (`<mxPoint as="offset"/>`): about `y=-12` for a label above a horizontal arrow, `x=24` for one beside a vertical arrow.
+7. **Text fits inside its shape.** Enlarge the shape or shorten the text.
+8. **Spacing:** last arrow segment at least 30 px, shapes at least 22 px apart, nothing touching or overlapping.
+9. **Style:** black and white, `strokeWidth=1.5`. Copy a shape of the right kind: start/end rounded `arcSize=50` bold; process plain rectangle; decision `rhombus`; input/output `shape=parallelogram`; database `shape=cylinder3`; link to another page `shape=offPageConnector`; arrows `edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1`.
+10. **Keep ids and page ids stable.** Scripts and the removal guard depend on them.
+
+## 3. Changing an existing chart
+
+Before: work on a branch, never on `main`; the flowchart files must be clean in git so `git checkout -- <file>` undoes anything.
+
+By hand in draw.io (most changes): edit the master, save in place.
+
+By script (many shapes, database arrows):
+
+| Need | Command |
+|---|---|
+| Open up space | `python <skill>/scripts/shift.py --page page14 --axis y --from-cell x_db2 --by 20` (try `--dry-run` first; for several shifts on one page do the lowest first) |
+| Re-straighten all database arrows | `python <skill>/scripts/dbfix.py` (or `--page page6`) |
+| Refresh the second copy | `python <skill>/scripts/sync.py` |
+
+All scripts build the full result in memory, refuse if it is empty, loses pages or is invalid XML, back up to your temp folder (`flowchart-backups/`) and swap the file atomically. If you write your own script, use `fclib.safe_write` the same way. Never open the master for writing before the new text is computed (that once produced a 0-byte file).
+
+## 4. The check (before every commit)
+
+`python <skill>/scripts/check.py` (options: `--quick` guards only, `--pages 6 7`, `--shots 6`, `--list`, `--allow-removal`, `--against REF`).
+
+- **Structure guards:** valid XML; no compressed pages; no duplicate page ids; the `docsCopy` equals the master; no page or cell id has disappeared compared with git `HEAD` (use `--allow-removal` only if you really deleted things).
+- **Visual checks** (real draw.io viewer, every page): arrows through shapes, diagonals, bends, overlaps, labels touched by lines, text not fitting, crowded labels, too-short arrow ends, shapes too close, diamonds with wrong exits, edges along borders, empty shapes, dangling arrows.
+- **Baseline diff:** it fails **only on findings not in the baseline**. Don't `--update-baseline` just to turn it green.
+
+Then open the changed pages as screenshots and look; open them once in draw.io desktop too (it renders slightly differently from the viewer). A finding table with fixes is in `FINDINGS.md`.
+
+## 5. If something goes wrong
+
+- Broken file: `git checkout -- <master> <docsCopy>`; script backups are in your temp folder.
+- "COMPRESSED": untick Compressed in File > Properties and save again.
+- "lost cell id": undo the deletion, or add `--allow-removal` if intended.
+- Playwright not found: `cd <skill> && npm install`.
+- Timeout loading the viewer: network hiccup, rerun.

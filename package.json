@@ -1,0 +1,1 @@
+{ "name": "drawio-flowchart-skill", "private": true, "description": "Run `npm install` once in this folder to get Playwright for the visual check.", "dependencies": { "playwright-core": "^1.48.0" } }
