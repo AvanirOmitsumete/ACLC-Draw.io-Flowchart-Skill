@@ -4,6 +4,15 @@ Create, edit, check and protect **draw.io (`.drawio`) process flowcharts** in an
 
 It is a set of small command-line tools plus a written rulebook. It works with any AI coding agent that can run shell commands (Claude Code, Codex CLI, Cursor, Aider, Gemini CLI and others), and a person can run the tools directly with no AI at all. The project's own language does not matter: it only reads `.drawio` files.
 
+## The problem this solves
+
+This is for students and teams who need an accurate flowchart of their system without drawing it by hand. Flowcharts usually go wrong in four ways, and each part of this tool answers one:
+
+1. **They take hours to draw.** Write the steps as plain text (an outline) and the tool draws a clean chart for you.
+2. **They get messy or broken.** Arrows cross shapes, run diagonally or overlap labels, and teammates' edits make it worse or silently delete pages. The check and the guards catch this before it is committed.
+3. **They go out of date.** The code changes and nobody updates the chart. Drift detection and the optional notice tell the team.
+4. **They can be wrong from the start.** Someone draws what they think the system does. Source comments and `trace.py` tie every step to real code, so it can be compared with the real system.
+
 ## What it does
 
 - **Check** (`scripts/check.py`): renders every page in the real draw.io viewer and measures the actual arrows. It reports arrows through shapes, diagonals, Z-shaped bends, overlaps, labels touched by lines, text that does not fit, crowded labels, too-short arrows, shapes too close, decisions without exactly Yes/No, and more. It fails only on **new** problems (known ones live in a baseline file).
