@@ -85,4 +85,4 @@ Paste this to any AI assistant that can read your project, then save its answer 
 
 > Read my project's code. For each screen or feature, write an outline in this exact format, one `page:` per screen: lines of the form `start:`, `input:`, `process:`, `db:`, `output:`, `decision:`, `end:`, `link:`, `-> #id`; indent with 2 spaces; every `decision:` has exactly a `yes:` and a `no:` branch, each with at least one step; put the normal path under `yes:`; use `#name` on a step and `-> #name` to go back to it; a `db:` line goes straight after the `process:` that uses it. Describe what really happens in the code (validation, saves, errors), not just the screen names. Output only the outline.
 
-Then run `outline.py`, open the file in draw.io, and compare it with your real screens. The tool draws what you write; it cannot know whether the outline is true.
+Then run `outline.py` (or paste the outline into `docs/index.html` in a browser, no Python needed), open the file in draw.io, and compare it with your real screens. The tool draws what you write; it cannot know whether the outline is true.

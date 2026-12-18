@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outline to flowchart (draw.io)</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1b1f24; background: #f6f8fa; }
+  header { background: #fff; border-bottom: 1px solid #d0d7de; padding: 14px 20px; }
+  header h1 { margin: 0 0 2px; font-size: 20px; }
+  header p { margin: 0; color: #57606a; }
+  main { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px; }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  label { font-weight: 600; display: block; margin-bottom: 4px; }
+  select, button, textarea { font: inherit; }
+  textarea { width: 100%; height: 420px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.45; padding: 8px; border: 1px solid #afb8c1; border-radius: 6px; resize: vertical; tab-size: 2; white-space: pre; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+  button { padding: 7px 12px; border: 1px solid #afb8c1; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #msg { margin-top: 10px; padding: 8px 10px; border-radius: 6px; display: none; white-space: pre-wrap; }
+  #msg.err { display: block; background: #ffebe9; border: 1px solid #ff8182; }
+  #msg.ok { display: block; background: #dafbe1; border: 1px solid #4ac26b; }
+  #msg.warn { display: block; background: #fff8c5; border: 1px solid #d4a72c; }
+  #preview { overflow: auto; max-height: 78vh; border: 1px dashed #d0d7de; border-radius: 6px; background: #fff; }
+  #preview svg { display: block; max-width: 100%; height: auto; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tabs button[aria-pressed="true"] { background: #ddf4ff; border-color: #54aeff; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  pre { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px; padding: 8px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; }
+  .hint { color: #57606a; font-size: 13px; margin-top: 8px; }
+  footer { padding: 4px 20px 24px; color: #57606a; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Outline to flowchart</h1>
+  <p>Write your system as plain text, get a clean draw.io flowchart. Runs entirely in your browser: nothing is uploaded, no install, no Python.</p>
+</header>
+<main>
+  <section>
+    <label for="example">Start from an example</label>
+    <select id="example"></select>
+    <label for="src" style="margin-top:12px">Your outline</label>
+    <textarea id="src" spellcheck="false" aria-describedby="msg"></textarea>
+    <div class="row">
+      <button class="primary" id="make">Make flowchart</button>
+      <button id="download" disabled>Download .drawio</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <p class="hint">Open the downloaded file in draw.io: <a href="https://app.diagrams.net" target="_blank" rel="noopener">app.diagrams.net</a> &rarr; File &rarr; Open from &rarr; Device (or double-click it if you have the desktop app).</p>
+    <details>
+      <summary>How to write an outline</summary>
+      <pre>one step per line:  type: text
+start:     where it begins
+input:     something the user types or picks
+process:   something the system does or checks
+db:        the database table the process line above it uses
+output:    something shown to the user
+decision:  a yes/no question, then indented  yes:  and  no:  branches
+end:       where it stops
+link:      continue on another page
+page:      starts a new page (optional)
+-> #id     go back to an earlier step that ends with #id
+//         a note (ignored)
+
+Indent with 2 spaces. Yes goes down, No goes right.
+Each branch needs at least one step. A jump (-&gt; #id) works
+best straight after the first step of a branch.</pre>
+    </details>
+    <details>
+      <summary>Ask an AI to write the outline from your code</summary>
+      <p class="hint">Copy this, paste it to any AI assistant that can read your project, then paste its answer into the box on this page.</p>
+      <pre id="prompt"></pre>
+      <div class="row"><button id="copyPrompt">Copy the prompt</button></div>
+    </details>
+  </section>
+  <section>
+    <h2>Preview</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="preview"><p class="hint" style="padding:12px">Press <b>Make flowchart</b>. The preview is a quick sketch; the downloaded file is the real, tidy version.</p></div>
+  </section>
+</main>
+<footer>
+  Part of the drawio-flowchart skill (MIT). The same outline format works with the <code>outline.py</code> command line tool.
+  This page does not check your outline against your real system: compare the result with your real screens.
+</footer>
+
+<!-- ================================ core (also run by the tests) ================================ -->
+<script id="core">
+const OutlineCore = (function () {
+"use strict";
+
+const KINDS = ["page", "start", "input", "process", "output", "decision", "end", "link", "db", "yes", "no"];
+const TERMINAL = ["end", "link", "jump"];
+const LINE = new RegExp("^(" + KINDS.join("|") + "):\\s*(.*)$");
+const JUMP = /^->\s*#([A-Za-z][\w-]*)\s*$/;
+const IDTAG = /\s+#([A-Za-z][\w-]*)\s*$/;
+const GAP_V = 60, GAP_YES = 70, GAP_COL = 140, TOP = 90, MARGIN = 60;
+
+class OutlineError extends Error {
+  constructor(line, msg) { super(msg); this.line = line; this.msg = msg; }
+}
+class Step {
+  constructor(kind, text, line, sid) {
+    this.kind = kind; this.text = text; this.line = line; this.sid = sid || null;
+    this.yes = null; this.no = null; this.target = null;
+  }
+}
+
+const len = (s) => Array.from(s).length;
+const words = (s) => s.split(/\s+/).filter((w) => w.length);
+const escQ = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+const escN = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const fmt = (v) => String(Number(v.toFixed(2)));            // same as Python "%g" % round(v, 2)
+const fmtG6 = (v) => String(Number(v.toPrecision(6)));      // same as Python "%g"
+const r2 = (v) => Number(v.toFixed(2));
+
+// ------------------------------------------------------------------ parsing
+function readItems(text) {
+  const items = [];
+  const rawLines = text.split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/);
+  if (rawLines.length && rawLines[rawLines.length - 1] === "") rawLines.pop();   // like Python splitlines()
+  rawLines.forEach((raw, idx) => {
+    const n = idx + 1;
+    const lead = raw.match(/^\s*/)[0];
+    if (lead.indexOf("\t") >= 0) throw new OutlineError(n, "use spaces, not tabs, to indent");
+    const t = raw.trim();
+    if (!t || t.startsWith("//")) return;
+    const ind = raw.length - raw.replace(/^ +/, "").length;
+    if (ind % 2) throw new OutlineError(n, "indent with 2 spaces per level (this line has " + ind + ")");
+    items.push([n, ind, t]);
+  });
+  return items;
+}
+
+function parseStep(n, txt) {
+  let m = JUMP.exec(txt);
+  if (m) { const s = new Step("jump", "", n); s.target = m[1]; return s; }
+  m = LINE.exec(txt);
+  if (!m) throw new OutlineError(n, "I do not understand this line. Start it with one of: " + KINDS.join(", ") + ", or '-> #id'");
+  const kind = m[1];
+  let rest = m[2].trim();
+  let sid = null;
+  const t = IDTAG.exec(rest);
+  if (t && !["page", "yes", "no"].includes(kind)) { sid = t[1]; rest = rest.slice(0, t.index).trim(); }
+  if (["start", "input", "process", "output", "decision", "link", "db", "page"].includes(kind) && !rest)
+    throw new OutlineError(n, "'" + kind + ":' needs some text after it");
+  return new Step(kind, rest, n, sid);
+}
+
+function parseBlock(items, i, indent) {
+  const steps = [];
+  while (i < items.length) {
+    const [n, ind, txt] = items[i];
+    if (ind < indent) break;
+    if (ind > indent) throw new OutlineError(n, "unexpected extra indentation");
+    const s = parseStep(n, txt);
+    if (s.kind === "yes" || s.kind === "no") throw new OutlineError(n, "'" + s.kind + ":' is only allowed directly under a 'decision:'");
+    if (s.kind === "page") throw new OutlineError(n, "'page:' must start at the left edge");
+    i += 1;
+    if (s.kind === "decision") {
+      const seen = {};
+      while (i < items.length && items[i][1] === indent + 2) {
+        const bn = items[i][0], btxt = items[i][2];
+        let b;
+        try { b = parseStep(bn, btxt); }
+        catch (e) {
+          if (e instanceof OutlineError) throw new OutlineError(bn, "under a decision only 'yes:' and 'no:' are allowed: a decision has exactly two exits");
+          throw e;
+        }
+        if (b.kind !== "yes" && b.kind !== "no") throw new OutlineError(bn, "under a decision only 'yes:' and 'no:' are allowed (a decision has exactly two exits)");
+        if (seen[b.kind]) throw new OutlineError(bn, "this decision already has a '" + b.kind + ":' branch");
+        const r = parseBlock(items, i + 1, indent + 4);
+        const block = r[0]; i = r[1];
+        if (!block.length) throw new OutlineError(bn, "the '" + b.kind + ":' branch needs at least one step (for example an 'output:' that says what happens)");
+        seen[b.kind] = block;
+      }
+      for (const need of ["yes", "no"]) {
+        if (!seen[need]) throw new OutlineError(s.line, "this decision has no '" + need + ":' branch; every decision needs exactly Yes and No");
+      }
+      if (i < items.length && items[i][1] > indent) throw new OutlineError(items[i][0], "unexpected indentation after a decision");
+      s.yes = seen.yes; s.no = seen.no;
+    }
+    steps.push(s);
+  }
+  for (let k = 0; k < steps.length - 1; k++) {
+    if (TERMINAL.includes(steps[k].kind))
+      throw new OutlineError(steps[k + 1].line, "this step can never be reached: the step before it ('" + steps[k].kind + "') ends the flow");
+  }
+  return [steps, i];
+}
+
+function parse(text) {
+  const items = readItems(text);
+  const chunks = [];
+  let cur = null;
+  for (const it of items) {
+    const n = it[0], ind = it[1], txt = it[2];
+    if (ind === 0 && txt.startsWith("page:")) {
+      const title = txt.slice(5).trim();
+      if (!title) throw new OutlineError(n, "'page:' needs a title");
+      cur = [title, n, []];
+      chunks.push(cur);
+    } else {
+      if (cur === null) { cur = ["Flowchart", n, []]; chunks.push(cur); }
+      cur[2].push(it);
+    }
+  }
+  if (!chunks.length) throw new OutlineError(1, "the outline is empty");
+  const pages = [];
+  for (const [title, n, its] of chunks) {
+    const r = parseBlock(its, 0, 0);
+    if (r[1] < its.length) throw new OutlineError(its[r[1]][0], "unexpected indentation");
+    if (!r[0].length) throw new OutlineError(n, "page '" + title + "' has no steps");
+    pages.push([title, n, r[0]]);
+  }
+  return pages;
+}
+
+// ------------------------------------------------------------------ sizes
+function wrap(text, cpl) {
+  const lines = [];
+  let cur = "";
+  for (const w of words(text)) {
+    if (cur && len(cur) + 1 + len(w) > cpl) { lines.push(cur); cur = w; }
+    else { cur = (cur + " " + w).trim(); }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [""];
+}
+
+function sizeFor(kind, text) {
+  const longest = Math.max(1, ...words(text).map(len));
+  let lines;
+  if (kind === "start" || kind === "end") {
+    lines = wrap(text, 32);
+    return [Math.max(220, Math.trunc(longest * 6.8) + 40), Math.max(50, lines.length * 16 + 24), lines];
+  }
+  if (kind === "process") {
+    lines = wrap(text, 30);
+    return [Math.max(260, Math.trunc(longest * 6.8) + 40), Math.max(60, lines.length * 16 + 28), lines];
+  }
+  if (kind === "input" || kind === "output") {
+    lines = [kind === "input" ? "Input" : "Output"].concat(wrap(text, 24));
+    return [Math.max(260, Math.trunc(longest * 6.8) + 44 + 40), Math.max(64, lines.length * 16 + 32), lines];
+  }
+  if (kind === "decision") {
+    lines = wrap(text, 16);
+    return [Math.max(280, Math.trunc(longest * 13.6) + 40), Math.max(110, lines.length * 30 + 40), lines];
+  }
+  if (kind === "link") {
+    lines = wrap(text, 20);
+    return [Math.max(200, Math.trunc(longest * 6.8) + 50), Math.max(70, lines.length * 16 + 44), lines];
+  }
+  if (kind === "database") {
+    lines = ["Database"].concat(wrap("Table: " + text.replace(/^table:\s*/i, ""), 18));
+    return [Math.max(170, Math.trunc(longest * 6.8) + 50), Math.max(100, lines.length * 16 + 56), lines];
+  }
+  throw new Error("bad kind " + kind);
+}
+
+// ------------------------------------------------------------------ layout
+function layoutPage(title, steps, pitchObj) {
+  const nodes = [], edges = [], ids = {};
+  const used = new Set();
+  const ctx = { n: 0, e: 0, maxcol: 0, dbright: false };
+
+  function newId(sid, line) {
+    if (sid) {
+      if (used.has(sid) || /^(n|e)\d+$|^title$/.test(sid)) throw new OutlineError(line, "the id #" + sid + " is already used or reserved");
+      used.add(sid);
+      return sid;
+    }
+    for (;;) {
+      ctx.n += 1;
+      const nid = "n" + ctx.n;
+      if (!used.has(nid)) { used.add(nid); return nid; }
+    }
+  }
+  function addNode(step, kind, col, w, h, lines) {
+    const nd = { db: null };
+    nd.id = newId(step ? step.sid : null, step ? step.line : 0);
+    nd.kind = kind; nd.col = col; nd.w = w; nd.h = h; nd.lines = lines;
+    nd.line = step ? step.line : 0;
+    nd.text = step ? step.text : "";
+    nd.x = col * pitchObj.pitch;
+    nd.y = 0;
+    nodes.push(nd);
+    return nd;
+  }
+  const bottom = (n) => n.y + n.h;
+  const cy = (n) => n.y + n.h / 2;
+
+  function addEdge(src, tgt, mode, label, line) {
+    ctx.e += 1;
+    const e = { id: "e" + ctx.e, src: src, tgt: tgt, label: label || null, points: [], line: line || 0, mode: mode, off: null };
+    if (mode === "seq") {
+      if (src.col === tgt.col) mode = "v";
+      else if (src.col > tgt.col) mode = "merge";
+      else throw new OutlineError(tgt.line, "cannot draw an arrow from the left column back to the right one here");
+    }
+    if (mode === "v" || mode === "dec-yes") {
+      e.exit = [0.5, 1]; e.entry = [0.5, 0];
+      if (mode === "dec-yes") e.off = [24, 0];
+    } else if (mode === "dec-no") {
+      e.exit = [1, 0.5]; e.entry = [0, 0.5];
+      e.off = [0, -12];
+    } else if (mode === "merge" || mode === "jump") {
+      if (tgt.kind === "decision")
+        throw new OutlineError(line || tgt.line, "an arrow cannot join a decision from the side (its side is the No exit). Put a 'process:' step before the decision and point to that instead");
+      e.exit = mode === "merge" ? [0.5, 1] : [0.5, 0];
+      e.entry = [1, 0.5];
+      e.points = [[src.x, cy(tgt)]];
+    }
+    edges.push(e);
+    return e;
+  }
+
+  function placeBlock(blockSteps, col, y, incoming, first) {
+    let last = null;
+    for (const s of blockSteps) {
+      if (s.kind === "db") {
+        if (last === null || last.kind !== "process") throw new OutlineError(s.line, "'db:' must come straight after a 'process:' step");
+        if (last.db) throw new OutlineError(s.line, "one 'db:' per process step (add another process step for another table)");
+        last.db = s;
+        continue;
+      }
+      if (s.kind === "jump") {
+        if (!incoming.length || incoming.length !== 1 || incoming[0].mode !== "seq")
+          throw new OutlineError(s.line, "a jump ('-> #id') must come straight after a step in the same branch");
+        const src = incoming[0].src;
+        if (!Object.prototype.hasOwnProperty.call(ids, s.target))
+          throw new OutlineError(s.line, "I cannot find an earlier step with the id #" + s.target + " (jumps can only go back to a step that appears above, and the step needs '#" + s.target + "' at the end of its line)");
+        addEdge(src, ids[s.target], "jump", null, s.line);
+        incoming = [];
+        continue;
+      }
+      if (!incoming.length && !(first && last === null && !nodes.length))
+        throw new OutlineError(s.line, "this step can never be reached: nothing leads to it");
+      const kind = s.kind;
+      const [w, h, lines] = sizeFor(kind, s.text);
+      const nd = addNode(s, kind, col, w, h, lines);
+      let top = y;
+      for (const inc of incoming) if (inc.mode === "dec-no") top = cy(inc.src) - h / 2;
+      for (const inc of incoming) if (inc.mode === "seq" && inc.src.col > col) top = Math.max(top, bottom(inc.src) + 45 - h / 2);
+      nd.y = top;
+      if (s.sid) ids[s.sid] = nd;
+      for (const inc of incoming) addEdge(inc.src, nd, inc.mode, inc.label, s.line);
+      last = nd;
+      if (s.kind === "end" || s.kind === "link") { incoming = []; y = bottom(nd) + GAP_V; continue; }
+      if (s.kind === "decision") {
+        ctx.maxcol += 1;
+        const ncol = ctx.maxcol;
+        const ry = placeBlock(s.yes, col, bottom(nd) + GAP_YES, [{ src: nd, mode: "dec-yes", label: "Yes" }], false);
+        const rn = placeBlock(s.no, ncol, cy(nd), [{ src: nd, mode: "dec-no", label: "No" }], false);
+        incoming = ry[0].concat(rn[0]);
+        y = Math.max(ry[1], rn[1]);
+        last = nd;
+        continue;
+      }
+      incoming = [{ src: nd, mode: "seq" }];
+      y = bottom(nd) + GAP_V;
+    }
+    return [incoming, y];
+  }
+
+  const openEnds = placeBlock(steps, 0, TOP, [], true)[0];
+
+  for (const nd of nodes.slice()) {
+    const db = nd.db;
+    if (!db) continue;
+    const [w, h, lines] = sizeFor("database", db.text);
+    const d = { db: null };
+    ctx.n += 1;
+    d.id = newId(db.sid, db.line);
+    d.kind = "database"; d.col = nd.col; d.w = w; d.h = h; d.lines = lines; d.line = db.line; d.text = db.text;
+    if (nd.col === 0) d.x = nd.x - nd.w / 2 - 120 - w / 2;
+    else { d.x = nd.x + nd.w / 2 + 120 + w / 2; ctx.dbright = true; }
+    d.y = cy(nd) - h / 2;
+    nodes.push(d);
+    const left = nd.col === 0;
+    for (const [label, a, b, off] of [["REQUEST", nd, d, -12], ["RESPONSE", d, nd, 12]]) {
+      ctx.e += 1;
+      let ex, en;
+      if (left) { if (a === nd) { ex = [0, 0.5]; en = [1, 0.5]; } else { ex = [1, 0.5]; en = [0, 0.5]; } }
+      else { if (a === nd) { ex = [1, 0.5]; en = [0, 0.5]; } else { ex = [0, 0.5]; en = [1, 0.5]; } }
+      edges.push({ id: "e" + ctx.e, src: a, tgt: b, label: label, points: [], line: db.line, mode: "db", exit: ex, entry: en, off: [0, off] });
+    }
+  }
+  return { nodes: nodes, edges: edges, openEnds: openEnds, ctx: ctx };
+}
+
+function collisions(nodes, edges) {
+  const problems = [];
+  for (const e of edges) {
+    const s = e.src, t = e.tgt;
+    const p0 = [s.x - s.w / 2 + e.exit[0] * s.w, s.y + e.exit[1] * s.h];
+    const p1 = [t.x - t.w / 2 + e.entry[0] * t.w, t.y + e.entry[1] * t.h];
+    const pts = [p0].concat(e.points, [p1]);
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1];
+      if (Math.abs(a[0] - b[0]) > 0.5 && Math.abs(a[1] - b[1]) > 0.5) { problems.push([e.line, "an arrow would have to be diagonal"]); continue; }
+      for (const n of nodes) {
+        if (n === s || n === t) continue;
+        const x0 = n.x - n.w / 2 - 6, x1 = n.x + n.w / 2 + 6, y0 = n.y - 6, y1 = n.y + n.h + 6;
+        if (Math.min(a[0], b[0]) < x1 && Math.max(a[0], b[0]) > x0 && Math.min(a[1], b[1]) < y1 && Math.max(a[1], b[1]) > y0)
+          problems.push([e.line, "the arrow from line " + s.line + " to line " + t.line + " would pass over the step on line " + n.line + ". " +
+            "Jumps and merges work best from the first step of a branch; or shorten the branch, or end it with 'end:'"]);
+      }
+    }
+    const a = pts[pts.length - 2], b = pts[pts.length - 1];
+    if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 30) problems.push([e.line, "an arrow would be too short to see"]);
+  }
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      const ox = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox > -22 && oy > -22) problems.push([b.line, "the steps on line " + a.line + " and line " + b.line + " would touch or overlap"]);
+    }
+  }
+  return problems;
+}
+
+// ------------------------------------------------------------------ output
+const ST = {
+  start: "rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;",
+  process: "rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.5;fontSize=11;",
+  para: "shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;size=22;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.5;fontSize=11;",
+  decision: "rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.5;fontSize=11;",
+  link: "shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.5;fontSize=11;fontStyle=1;",
+  database: "shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=8;fillColor=#ffffff;strokeColor=#000000;strokeWidth=1.5;fontSize=10;",
+};
+const STYLES = { start: ST.start, end: ST.start, process: ST.process, input: ST.para, output: ST.para, decision: ST.decision, link: ST.link, database: ST.database };
+const EDGE = "edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontSize=10;fontColor=#000000;labelBackgroundColor=#ffffff;";
+
+const escText = (lines) => escQ(lines.map((l) => escN(l)).join("<br>"));
+
+function pageXml(title, nodes, edges) {
+  let minx = Infinity;
+  for (const n of nodes) minx = Math.min(minx, n.x - n.w / 2);
+  const dx = MARGIN - minx;
+  const R = new Map();    // rounded final geometry, exactly as written to the file
+  for (const n of nodes) R.set(n, [r2(n.x - n.w / 2 + dx), r2(n.y), r2(n.w), r2(n.h)]);
+
+  // straight database arrows (same rules as dbfix.py)
+  const dbStyle = new Map(), dbY = new Map(), dbAnchor = new Map();
+  const byCyl = new Map();
+  for (const e of edges) {
+    if (e.mode !== "db") continue;
+    const cyl = e.src.kind === "database" ? e.src : e.tgt;
+    const proc = e.src.kind === "database" ? e.tgt : e.src;
+    const key = proc.id + "|" + cyl.id;
+    if (!byCyl.has(key)) byCyl.set(key, { proc: proc, cyl: cyl, es: [] });
+    byCyl.get(key).es.push([e, e.src.kind === "database" ? "resp" : "req"]);
+  }
+  for (const grp of byCyl.values()) {
+    const pb = R.get(grp.proc);
+    let cb = R.get(grp.cyl);
+    let ps, cs;
+    if (cb[0] >= pb[0] + pb[2] - 1) { ps = "1"; cs = "0"; }
+    else if (cb[0] + cb[2] <= pb[0] + 1) { ps = "0"; cs = "1"; }
+    else continue;
+    let top = Math.max(pb[1] + 6, cb[1] + 14), bot = Math.min(pb[1] + pb[3] - 6, cb[1] + cb[3] - 6);
+    if (bot - top < 24) {
+      const ny = pb[1] + pb[3] / 2 - cb[3] / 2;
+      dbY.set(grp.cyl, fmtG6(ny));
+      cb = [cb[0], ny, cb[2], cb[3]];
+      top = Math.max(pb[1] + 6, cb[1] + 14); bot = Math.min(pb[1] + pb[3] - 6, cb[1] + cb[3] - 6);
+    }
+    for (const [e, k] of grp.es) {
+      const y = top + (bot - top) * (k === "req" ? 0.28 : 0.72);
+      const fp = (y - pb[1]) / pb[3], fc = (y - cb[1]) / cb[3];
+      let ex, ey, en, eny;
+      if (k === "req") { ex = ps; ey = fp.toFixed(4); en = cs; eny = fc.toFixed(4); }
+      else { ex = cs; ey = fc.toFixed(4); en = ps; eny = fp.toFixed(4); }
+      dbStyle.set(e, EDGE + "exitX=" + ex + ";exitY=" + ey + ";exitDx=0;exitDy=0;entryX=" + en + ";entryY=" + eny + ";entryDx=0;entryDy=0;");
+      const procX = ps === "1" ? pb[0] + pb[2] : pb[0], cylX = cs === "1" ? cb[0] + cb[2] : cb[0];
+      const pY = pb[1] + fp * pb[3], cYv = cb[1] + fc * cb[3];
+      dbAnchor.set(e, k === "req" ? [[procX, pY], [cylX, cYv]] : [[cylX, cYv], [procX, pY]]);
+    }
+  }
+
+  const cells = ['<mxCell id="title" value="' + escQ(title) + '" style="text;html=1;fontSize=16;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">' +
+    '<mxGeometry x="' + fmt(MARGIN) + '" y="20" width="520" height="30" as="geometry"/></mxCell>'];
+  let maxx = 0, maxy = 0;
+  for (const n of nodes) {
+    const x = n.x - n.w / 2 + dx, y = n.y;
+    maxx = Math.max(maxx, x + n.w); maxy = Math.max(maxy, y + n.h);
+    cells.push('<mxCell id="' + n.id + '" value="' + escText(n.lines) + '" style="' + STYLES[n.kind] + '" vertex="1" parent="1"><mxGeometry x="' + fmt(x) +
+      '" y="' + (dbY.has(n) ? dbY.get(n) : fmt(y)) + '" width="' + fmt(n.w) + '" height="' + fmt(n.h) + '" as="geometry"/></mxCell>');
+  }
+  const drawEdges = [];
+  for (const e of edges) {
+    const st = dbStyle.has(e) ? dbStyle.get(e) :
+      EDGE + "exitX=" + fmt(e.exit[0]) + ";exitY=" + fmt(e.exit[1]) + ";exitDx=0;exitDy=0;entryX=" + fmt(e.entry[0]) + ";entryY=" + fmt(e.entry[1]) + ";entryDx=0;entryDy=0;";
+    let inner = "";
+    if (e.points.length) inner += '<Array as="points">' + e.points.map((p) => '<mxPoint x="' + fmt(p[0] + dx) + '" y="' + fmt(p[1]) + '"/>').join("") + "</Array>";
+    if (e.off) inner += '<mxPoint x="' + fmt(e.off[0]) + '" y="' + fmt(e.off[1]) + '" as="offset"/>';
+    const geo = inner ? '<mxGeometry relative="1" as="geometry">' + inner + "</mxGeometry>" : '<mxGeometry relative="1" as="geometry"/>';
+    cells.push('<mxCell id="' + e.id + '" value="' + escQ(e.label || "") + '" style="' + st + '" edge="1" parent="1" source="' + e.src.id + '" target="' + e.tgt.id + '">' + geo + "</mxCell>");
+    let pts;
+    if (dbAnchor.has(e)) pts = dbAnchor.get(e);
+    else {
+      const s = e.src, t = e.tgt;
+      pts = [[s.x - s.w / 2 + e.exit[0] * s.w + dx, s.y + e.exit[1] * s.h]].concat(e.points.map((p) => [p[0] + dx, p[1]]),
+        [[t.x - t.w / 2 + e.entry[0] * t.w + dx, t.y + e.entry[1] * t.h]]);
+    }
+    drawEdges.push({ points: pts, label: e.label, off: e.off, mode: e.mode });
+  }
+  const body = '<mxGraphModel dx="1000" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="' +
+    Math.trunc(maxx + MARGIN * 2) + '" pageHeight="' + Math.trunc(maxy + MARGIN * 2) + '" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>' +
+    cells.join("") + "</root></mxGraphModel>";
+  const drawNodes = nodes.map((n) => ({ kind: n.kind, lines: n.lines, x: n.x - n.w / 2 + dx, y: dbY.has(n) ? Number(dbY.get(n)) : n.y, w: n.w, h: n.h }));
+  return { body: body, draw: { title: title, nodes: drawNodes, edges: drawEdges, width: maxx + MARGIN * 2, height: maxy + MARGIN * 2 } };
+}
+
+function compareProblems(a, b) {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0;
+}
+
+function build(text) {
+  const pages = parse(text);
+  const titles = pages.map((p) => p[0]);
+  const out = [], warnings = [], drawn = [];
+  pages.forEach((pg, idx) => {
+    const k = idx + 1, title = pg[0], steps = pg[2];
+    const pitch = { pitch: 0 };
+    let L;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      L = layoutPage(title, steps, pitch);
+      const maxw = Math.max(...L.nodes.map((n) => n.w));
+      const want = maxw + GAP_COL + (L.ctx.dbright ? 290 : 0);
+      if (pitch.pitch >= want) break;
+      pitch.pitch = want;
+    }
+    const probs = collisions(L.nodes, L.edges);
+    if (probs.length) { probs.sort(compareProblems); throw new OutlineError(probs[0][0], probs[0][1]); }
+    if (L.openEnds.length) warnings.push("page '" + title + "': a branch continues but nothing follows it (line " + L.openEnds[0].src.line + "). Add an 'end:' step.");
+    for (const n of L.nodes) {
+      if (n.kind === "link" && !titles.includes(n.text))
+        warnings.push("line " + n.line + ": 'link: " + n.text + "' does not match any page title in this outline (fine if it is another file).");
+    }
+    const px = pageXml(title, L.nodes, L.edges);
+    drawn.push(px.draw);
+    out.push('<diagram name="' + escQ(title) + '" id="page' + k + '">' + px.body + "</diagram>");
+  });
+  return { xml: '<mxfile host="app.diagrams.net">' + out.join("") + "</mxfile>", warnings: warnings, pages: drawn, count: pages.length };
+}
+
+return { build: build, OutlineError: OutlineError };
+})();
+</script>
+
+<!-- ================================ page logic ================================ -->
+<script id="app">
+(function () {
+"use strict";
+const EXAMPLES = {
+  "Login (database + try again)": `// A login screen with a database lookup and a "try again" loop.
+page: Login
+start: User opens the login page
+input: Enter username and password #credentials
+process: Look up the user
+db: users
+decision: Password correct?
+  yes:
+    process: Open the dashboard
+    end: Login finished
+  no:
+    output: Show "Wrong username or password"
+    -> #credentials
+`,
+  "Add a record (two checks, optional step)": `// Two checks that both send the user back to the same input, and an optional step that joins back.
+page: Add a building
+start: Admin opens the Buildings tab
+input: Enter the building name #name
+decision: Name is filled in?
+  yes:
+    decision: Name not used yet?
+      yes:
+        decision: Add a note?
+          yes:
+            input: Enter the note
+          no:
+            output: No note added
+        process: Save the building
+        db: buildings
+        output: Show "Building saved"
+        end: Done
+      no:
+        output: Show "Name already used"
+        -> #name
+  no:
+    output: Show "Name is required"
+    -> #name
+`,
+  "Two pages joined by a link": `// Two pages joined by an off-page link.
+page: Login
+start: User opens the login page
+input: Enter username and password #credentials
+process: Check the password
+decision: Password correct?
+  yes:
+    link: Dashboard
+  no:
+    output: Show "Wrong password"
+    -> #credentials
+
+page: Dashboard
+start: Dashboard opens
+process: Load the user's tasks
+output: Show the task list
+end: Done
+`,
+  "Special characters": `// Special characters and a very long word must not break the chart.
+page: R&D <Lab> "tests"
+start: Open the R&D <Lab> screen
+input: Type the table name student_registration_table_for_second_semester #x
+process: Save "R&D" & <b>not bold</b> data
+decision: Is everything okay & saved?
+  yes:
+    end: Finished
+  no:
+    output: Show "Failed" & <try again>
+    -> #x
+`
+};
+const PROMPT = "Read my project's code. For each screen or feature, write an outline in this exact format, one `page:` per screen: lines of the form `start:`, `input:`, `process:`, `db:`, `output:`, `decision:`, `end:`, `link:`, `-> #id`; indent with 2 spaces; every `decision:` has exactly a `yes:` and a `no:` branch, each with at least one step; put the normal path under `yes:`; use `#name` on a step and `-> #name` to go back to it; a `db:` line goes straight after the `process:` that uses it. Describe what really happens in the code (validation, saves, errors), not just the screen names. Output only the outline.";
+
+const $ = (id) => document.getElementById(id);
+const src = $("src"), msg = $("msg"), dl = $("download"), tabs = $("tabs"), prev = $("preview"), sel = $("example");
+let result = null, shown = 0;
+
+Object.keys(EXAMPLES).forEach((k) => { const o = document.createElement("option"); o.textContent = k; sel.appendChild(o); });
+sel.addEventListener("change", () => { src.value = EXAMPLES[sel.value]; make(); });
+$("prompt").textContent = PROMPT;
+$("copyPrompt").addEventListener("click", () => {
+  const done = () => { $("copyPrompt").textContent = "Copied"; setTimeout(() => ($("copyPrompt").textContent = "Copy the prompt"), 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(PROMPT).then(done, () => {});
+});
+
+function say(kind, text) { msg.className = kind; msg.textContent = text; }
+
+function make() {
+  try {
+    result = OutlineCore.build(src.value);
+  } catch (e) {
+    if (!(e instanceof OutlineCore.OutlineError)) throw e;
+    result = null; dl.disabled = true; tabs.innerHTML = "";
+    prev.innerHTML = '<p class="hint" style="padding:12px">No preview: fix the problem above.</p>';
+    say("err", "Line " + e.line + ": " + e.msg);
+    try {   // jump the cursor to the bad line
+      const lines = src.value.split(/\r\n|\r|\n/); let pos = 0;
+      for (let i = 0; i < e.line - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+      src.focus(); src.setSelectionRange(pos, pos + (lines[e.line - 1] || "").length);
+    } catch (_) {}
+    return;
+  }
+  dl.disabled = false;
+  say(result.warnings.length ? "warn" : "ok", "Done: " + result.count + " page(s). " + (result.warnings.length ? "\n" + result.warnings.join("\n") : "Download the file and open it in draw.io."));
+  tabs.innerHTML = "";
+  result.pages.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.textContent = p.title; b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    b.addEventListener("click", () => { shown = i; render(); });
+    tabs.appendChild(b);
+  });
+  shown = 0; render();
+}
+
+function render() {
+  Array.from(tabs.children).forEach((b, i) => b.setAttribute("aria-pressed", i === shown ? "true" : "false"));
+  prev.innerHTML = svg(result.pages[shown]);
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function shape(n) {
+  const x = n.x, y = n.y, w = n.w, h = n.h, f = 'fill="#fff" stroke="#000" stroke-width="1.5"';
+  let s;
+  if (n.kind === "start" || n.kind === "end") s = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + h / 2 + '" ' + f + ' stroke-width="2"/>';
+  else if (n.kind === "process") s = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" ' + f + "/>";
+  else if (n.kind === "input" || n.kind === "output") s = '<polygon points="' + [[x + 22, y], [x + w, y], [x + w - 22, y + h], [x, y + h]].join(" ") + '" ' + f + "/>";
+  else if (n.kind === "decision") s = '<polygon points="' + [[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]].join(" ") + '" ' + f + "/>";
+  else if (n.kind === "link") s = '<polygon points="' + [[x, y], [x + w, y], [x + w, y + h * 0.75], [x + w / 2, y + h], [x, y + h * 0.75]].join(" ") + '" ' + f + "/>";
+  else s = '<path d="M' + x + " " + (y + 8) + "a" + w / 2 + " 8 0 0 1 " + w + " 0v" + (h - 16) + "a" + w / 2 + " 8 0 0 1 -" + w + ' 0z" ' + f + '/><path d="M' + x + " " + (y + 8) + "a" + w / 2 + " 8 0 0 0 " + w + ' 0" fill="none" stroke="#000" stroke-width="1.5"/>';
+  const lh = 15, y0 = y + h / 2 - ((n.lines.length - 1) * lh) / 2 + 4;
+  const t = n.lines.map((l, i) => '<text x="' + (x + w / 2) + '" y="' + (y0 + i * lh) + '" text-anchor="middle" font-size="12"' + (n.kind === "start" || n.kind === "end" || n.kind === "link" ? ' font-weight="bold"' : "") + ">" + esc(l) + "</text>").join("");
+  return s + t;
+}
+function svg(p) {
+  const parts = ['<svg xmlns="' + NS + '" viewBox="0 0 ' + p.width + " " + p.height + '" width="' + p.width + '" font-family="Arial, Helvetica, sans-serif">',
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>',
+    '<rect width="100%" height="100%" fill="#fff"/>',
+    '<text x="60" y="42" font-size="18" font-weight="bold">' + esc(p.title) + "</text>"];
+  p.edges.forEach((e) => {
+    parts.push('<polyline fill="none" stroke="#000" stroke-width="1.5" marker-end="url(#ah)" points="' + e.points.map((q) => q[0] + "," + q[1]).join(" ") + '"/>');
+    if (e.label) {
+      const a = e.points[0], b = e.points[1] || a;
+      const mx = (a[0] + b[0]) / 2 + (e.off ? e.off[0] : 0), my = (a[1] + b[1]) / 2 + (e.off ? e.off[1] : 0);
+      parts.push('<text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" font-size="11" paint-order="stroke" stroke="#fff" stroke-width="4">' + esc(e.label) + "</text>");
+    }
+  });
+  p.nodes.forEach((n) => parts.push(shape(n)));
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+$("make").addEventListener("click", make);
+src.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); make(); } });
+dl.addEventListener("click", () => {
+  if (!result) return;
+  const blob = new Blob([result.xml], { type: "application/vnd.jgraph.mxfile" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "my-flowchart.drawio";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+src.value = EXAMPLES[Object.keys(EXAMPLES)[0]];
+make();
+})();
+</script>
+</body>
+</html>

@@ -35,7 +35,7 @@ Fastest route (no drawing): write an outline and generate the file. Format and a
 
 1. Read the code / UI to list the screens and features: one page per screen or feature.
 2. Write `outline.txt` (see `OUTLINE.md`; decisions have `yes:`/`no:`, loops use `#id` and `-> #id`).
-3. `python <skill>/scripts/outline.py outline.txt -o flowchart.drawio` (stops with a line number if something cannot be drawn cleanly).
+3. `python <skill>/scripts/outline.py outline.txt -o flowchart.drawio` (stops with a line number if something cannot be drawn cleanly). No Python on the device: open `docs/index.html` in a browser instead; it gives identical output.
 4. `python <skill>/scripts/init.py flowchart.drawio`, then `python <skill>/scripts/check.py` and look at `--shots 1`.
 5. Edit in draw.io from there. Give new shapes the same style as existing ones (see the drawing rules).
 
