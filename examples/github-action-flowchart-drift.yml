@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
 
       - name: Get the flowchart tool (pinned release)
-        run: git clone --depth 1 --branch v1.2 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
+        run: git clone --depth 1 --branch v1.3 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
 
       # File is valid and uncompressed, docs copy identical, no page or cell id removed
       # compared with the target branch. Add the label "flowchart-allow-removal" to a PR
