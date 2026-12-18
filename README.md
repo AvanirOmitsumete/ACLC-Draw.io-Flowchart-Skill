@@ -61,11 +61,16 @@ python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 
 Only draw.io files. The drawing rules are conventions (adjustable in the config), not a standard. The check cannot tell whether the steps are true to your system; always compare with the real app. The check runs in the draw.io viewer, which can differ slightly from the desktop app.
 
-## Optional: for teams on GitHub (pull-request check)
+## Optional: for teams on GitHub (flowchart notice)
 
 **Students and solo users can skip this section.** Nothing here runs unless you copy the example file into your own project; the tool works fully without it.
 
-If a team wants GitHub to warn automatically when someone changes code but not the flowchart, copy `examples/github-action-flowchart-drift.yml` to `.github/workflows/` in your project and change the version tag if needed. GitHub then runs the check on every pull request and shows a green tick or a red cross. It never asks anything. It blocks merging only if you also make it a required check in your repository settings.
+If a team wants GitHub to tell everyone when the flowchart is out of date or broken, copy `examples/github-action-flowchart-drift.yml` to `.github/workflows/` in your project. It **never fails a build and never blocks a merge**; it only sends a notice:
+
+- on a **pull request**: one comment on the pull request, updated as people push and changed to "all good" when fixed;
+- on a **push to main**: one issue labelled `flowchart-drift` that mentions the person who pushed (everyone watching the repository is notified). It closes itself when the flowchart is back in sync.
+
+Set the repository variable `FLOWCHART_NOTIFY` (for example `@alice @bob`) to mention extra people. It never asks anything.
 
 ## License
 

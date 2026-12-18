@@ -1,15 +1,26 @@
-name: Flowchart drift
+# Tells the team when the flowchart is out of date or broken. It NEVER fails a build or blocks a merge.
+#  - pull request: one comment on the pull request (updated on each push, and set to "all good" when fixed)
+#  - push to main: one issue labelled "flowchart-drift" that mentions the person who pushed
+#    (everyone watching the repository is notified); closed automatically when the chart is back in sync.
+# Optional repository variable FLOWCHART_NOTIFY (Settings > Secrets and variables > Actions > Variables):
+# extra people to mention, for example "@alice @bob".
+name: Flowchart notice
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: write
 
 jobs:
   flowchart:
     runs-on: ubuntu-latest
     env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BASE_REF: ${{ github.base_ref }}
       ALLOW_REMOVAL: ${{ contains(github.event.pull_request.labels.*.name, 'flowchart-allow-removal') && '--allow-removal' || '' }}
     steps:
@@ -22,14 +33,32 @@ jobs:
           python-version: "3.12"
 
       - name: Get the flowchart tool (pinned release)
-        run: git clone --depth 1 --branch v1.4 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
+        run: git clone --depth 1 --branch v1.5 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
 
-      # File is valid and uncompressed, docs copy identical, no page or cell id removed
-      # compared with the target branch. Add the label "flowchart-allow-removal" to a PR
-      # that deliberately deletes flowchart cells.
-      - name: Flowchart file is intact
-        run: python "$RUNNER_TEMP/flowchart-tool/scripts/check.py" --quick --against "origin/$BASE_REF" $ALLOW_REMOVAL
+      # Both checks only record their result; this step always succeeds.
+      - name: Run the flowchart checks
+        run: |
+          set +e
+          TOOL="$RUNNER_TEMP/flowchart-tool/scripts"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then AGAINST="origin/$BASE_REF"; else AGAINST="HEAD~1"; fi
+          python "$TOOL/check.py" --quick --against "$AGAINST" $ALLOW_REMOVAL > "$RUNNER_TEMP/integrity.txt" 2>&1
+          echo $? > "$RUNNER_TEMP/integrity.rc"
+          python "$TOOL/drift.py" --fail > "$RUNNER_TEMP/drift.txt" 2>&1
+          echo $? > "$RUNNER_TEMP/drift.rc"
+          exit 0
 
-      # Every flowchart page whose source files changed was reviewed and marked.
-      - name: Flowchart matches the code
-        run: python "$RUNNER_TEMP/flowchart-tool/scripts/drift.py" --fail
+      - name: Tell the team
+        if: always()
+        continue-on-error: true
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTOR: ${{ github.actor }}
+          NOTIFY: ${{ vars.FLOWCHART_NOTIFY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TOOL="$RUNNER_TEMP/flowchart-tool/scripts"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then EVENT=pr; else EVENT=push; fi
+          python "$TOOL/ci_notify.py" --event "$EVENT" --pr "$PR_NUMBER" --actor "$ACTOR" --sha "$GITHUB_SHA" \
+            --integrity-file "$RUNNER_TEMP/integrity.txt" --integrity-rc "$RUNNER_TEMP/integrity.rc" \
+            --drift-file "$RUNNER_TEMP/drift.txt" --drift-rc "$RUNNER_TEMP/drift.rc" \
+            --run-url "$RUN_URL" --notify "$NOTIFY" --docs "docs/FLOWCHART_WORKFLOW.md" || true
