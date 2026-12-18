@@ -18,16 +18,16 @@ Python 3, Node.js, Google Chrome, and internet access (the check loads the draw.
 ## Install
 
 ```
-git clone https://github.com/AvanirOmitsumete/ACLC-Drawio-flowchart-skill.git
-cd ACLC-Drawio-flowchart-skill
+git clone https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git
+cd ACLC-Draw.io-Flowchart-Skill
 npm install
 ```
 
 Then, in **your** project root:
 
 ```
-python /path/to/ACLC-Drawio-flowchart-skill/scripts/init.py path/to/flowchart.drawio
-python /path/to/ACLC-Drawio-flowchart-skill/scripts/check.py
+python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/init.py path/to/flowchart.drawio
+python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 ```
 
 `init.py` writes `flowchart.config.json` (commit it). In draw.io desktop, untick **File > Properties > Compressed** so the tools can read the file.
