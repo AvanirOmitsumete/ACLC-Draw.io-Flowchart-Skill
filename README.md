@@ -61,10 +61,12 @@ python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 
 Only draw.io files. The drawing rules are conventions (adjustable in the config), not a standard. The check cannot tell whether the steps are true to your system; always compare with the real app. The check runs in the draw.io viewer, which can differ slightly from the desktop app.
 
+## Optional: for teams on GitHub (pull-request check)
+
+**Students and solo users can skip this section.** Nothing here runs unless you copy the example file into your own project; the tool works fully without it.
+
+If a team wants GitHub to warn automatically when someone changes code but not the flowchart, copy `examples/github-action-flowchart-drift.yml` to `.github/workflows/` in your project and change the version tag if needed. GitHub then runs the check on every pull request and shows a green tick or a red cross. It never asks anything. It blocks merging only if you also make it a required check in your repository settings.
+
 ## License
 
 MIT, see `LICENSE`.
-
-## Pull-request check (GitHub Actions)
-
-Example workflow that blocks a pull request when mapped code changed but the flowchart page was not reviewed and marked, or when the flowchart file itself is broken: see `examples/github-action-flowchart-drift.yml`. Copy it to `.github/workflows/` in your project and change the tag.
