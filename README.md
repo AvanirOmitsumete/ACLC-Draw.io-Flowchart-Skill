@@ -13,6 +13,15 @@ It is a set of small command-line tools plus a written rulebook. It works with a
 - **Outline to flowchart** (`scripts/outline.py`): write your system as plain text (`input:`, `process:`, `decision:` with `yes:`/`no:`, ...) and get a clean, ready-to-open draw.io file. Needs only Python, or no install at all with the web page in `docs/index.html`. See `OUTLINE.md`; `scripts/trace.py` checks that every step cites real code, so you can prove the chart matches the system; there is also a prompt you can give any AI to write the outline from your code.
 - **Starter template** (`templates/starter.drawio`) and a **rulebook** (`SKILL.md` / `AGENTS.md`) for drawing a new flowchart.
 
+## What it does and does not do
+
+Making a flowchart of your system has two parts:
+
+1. **Reading the system** is done by an AI assistant (or by you). It follows what the code really does: the user action, the checks, what is saved, the error paths. The rulebook (`SKILL.md` / `AGENTS.md`) tells the AI to follow the code, not to invent steps, and to write the result as an outline.
+2. **Drawing and checking** is done by the scripts: `outline.py` (or the web page) draws the chart, `trace.py` checks the outline against the code, `check.py` checks the drawing is tidy, and `drift.py` tells you later when the code changed but the chart did not.
+
+The scripts cannot read your code and understand it, so **the tool cannot know that an outline is true**. That is why every step gets a `// src: path/file:LINE` comment above it: you (or `trace.py`) can open that line and see the chart is right. Before you trust a chart, click through the running app and compare. See `OUTLINE.md`, "Make it match your real system".
+
 ## Requirements
 
 Python 3, Node.js, a web browser such as Google Chrome, Microsoft Edge (already on Windows) or Brave (Firefox and Safari do not work). Only the optional visual check needs it, not making the chart. The tool finds the browser itself, or you can set `browserPath` in the config / `FC_BROWSER`, and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
