@@ -9,6 +9,7 @@ It is a set of small command-line tools plus a written rulebook. It works with a
 - **Check** (`scripts/check.py`): renders every page in the real draw.io viewer and measures the actual arrows. It reports arrows through shapes, diagonals, Z-shaped bends, overlaps, labels touched by lines, text that does not fit, crowded labels, too-short arrows, shapes too close, decisions without exactly Yes/No, and more. It fails only on **new** problems (known ones live in a baseline file).
 - **Guards:** fails if a page is saved compressed, if a second copy of the chart is out of date, or if any page or cell id disappeared compared with git `HEAD`.
 - **Safe edit tools:** `shift.py` (open up space), `dbfix.py` (straight, parallel REQUEST/RESPONSE database arrows), `sync.py` (keep a second copy identical). They never write an empty or broken file and keep a backup.
+- **Drift report** (`scripts/drift.py`): tells you which flowchart pages are out of date because the system's code changed, and who changed it (people or AI, git records both). Fails in a hook/CI if you want it enforced.
 - **Starter template** (`templates/starter.drawio`) and a **rulebook** (`SKILL.md` / `AGENTS.md`) for drawing a new flowchart.
 
 ## Requirements
@@ -42,6 +43,8 @@ python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 | No AI | run the commands in `AGENTS.md` yourself. |
 
 ## Config
+
+`flowchart.map.json` / `flowchart.synced.json` belong to `drift.py` (see `AGENTS.md`, section 6).
 
 `flowchart.config.json` keys: `master` (the file you edit), `docsCopy` (optional identical second copy), `baseline`, `loopbackIdPattern`, `legendIdPrefixes`, `minLastSegment`, `minFirstSegment`, `minShapeGap`, `decisionsNeedYesNo`, `playwrightDirs`. See `SKILL.md` for details and `FINDINGS.md` for what each finding means.
 

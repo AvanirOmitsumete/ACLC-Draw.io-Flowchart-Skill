@@ -81,3 +81,15 @@ Then open the changed pages as screenshots and look; open them once in draw.io d
 - "lost cell id": undo the deletion, or add `--allow-removal` if intended.
 - Playwright not found: `cd <skill> && npm install`.
 - Timeout loading the viewer: network hiccup, rerun.
+
+## 6. Keeping the chart in sync with the code (drift)
+
+People and AI assistants change the system without touching the flowchart. `scripts/drift.py` finds those pages, because git records every change whoever made it.
+
+- Setup: `python <skill>/scripts/drift.py --init` writes `flowchart.map.json`. For each page id list the source files it describes (`paths`, globs like `src/pages/login/**`); `watch` lists the source folders to monitor and `ignore` the noise. Fill the map, then `python <skill>/scripts/drift.py --mark-all` once, when you are sure the chart matches the code. Commit both `flowchart.map.json` and `flowchart.synced.json`.
+- See what drifted: `python <skill>/scripts/drift.py`. For each out-of-date page it lists the changed files and the commits (hash, date, **author**, subject), includes uncommitted changes, and lists changed source files **no page describes** (a new feature that is not on the chart yet). `--json` gives the same for an AI agent; `--fail` exits 1 (use in a hook or CI).
+- Fix it: for each page read the changes (`git diff <base>..HEAD -- <files>` using the base shown), update the page by the drawing rules, run `check.py`, then `python <skill>/scripts/drift.py --mark <page>`. `--mark` refuses while the files that page describes have uncommitted changes. `--mark-unmapped` accepts the "no page describes it" list once you added the files to the map or decided they do not matter.
+- The map is coarse on purpose; refine it when a page is flagged too often or never.
+- Drift cannot tell whether a change really affects the flow (a CSS tweak flags a page too). It tells you where to look; a person or the AI decides, then marks.
+
+For AI agents: when asked to "sync the flowchart", run `drift.py --json`, handle each drifted page as above, never `--mark` a page you have not actually reviewed, and report which pages you changed and which you only reviewed.
