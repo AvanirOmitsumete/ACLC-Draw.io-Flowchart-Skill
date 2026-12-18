@@ -1,0 +1,11 @@
+// Special characters and a very long word must not break the chart.
+page: R&D <Lab> "tests"
+start: Open the R&D <Lab> screen
+input: Type the table name student_registration_table_for_second_semester #x
+process: Save "R&D" & <b>not bold</b> data
+decision: Is everything okay & saved?
+  yes:
+    end: Finished
+  no:
+    output: Show "Failed" & <try again>
+    -> #x

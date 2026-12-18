@@ -8,7 +8,7 @@
   python check.py --allow-removal  # you really did delete cells or pages
   python check.py --update-baseline  # accept the current findings (see SKILL.md)
 
-Needs for the visual checks: Node, a Chromium-based browser (Chrome, Brave, Edge), Playwright (one-time `npm install`
+Needs for the visual checks: Node, a web browser (Chrome, Edge or Brave; not Firefox/Safari), Playwright (one-time `npm install`
 in the skill folder), and internet access (the draw.io viewer is loaded from
 viewer.diagrams.net).
 """

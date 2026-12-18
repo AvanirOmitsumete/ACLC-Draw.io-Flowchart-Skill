@@ -1,0 +1,23 @@
+// Two checks that both send the user back to the same input, and an optional step that joins back.
+page: Add a building
+start: Admin opens the Buildings tab
+input: Enter the building name #name
+decision: Name is filled in?
+  yes:
+    decision: Name not used yet?
+      yes:
+        decision: Add a note?
+          yes:
+            input: Enter the note
+          no:
+            output: No note added
+        process: Save the building
+        db: buildings
+        output: Show "Building saved"
+        end: Done
+      no:
+        output: Show "Name already used"
+        -> #name
+  no:
+    output: Show "Name is required"
+    -> #name

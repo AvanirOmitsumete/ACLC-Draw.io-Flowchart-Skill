@@ -10,11 +10,20 @@ It is a set of small command-line tools plus a written rulebook. It works with a
 - **Guards:** fails if a page is saved compressed, if a second copy of the chart is out of date, or if any page or cell id disappeared compared with git `HEAD`.
 - **Safe edit tools:** `shift.py` (open up space), `dbfix.py` (straight, parallel REQUEST/RESPONSE database arrows), `sync.py` (keep a second copy identical). They never write an empty or broken file and keep a backup.
 - **Drift report** (`scripts/drift.py`): tells you which flowchart pages are out of date because the system's code changed, and who changed it (people or AI, git records both). Fails in a hook/CI if you want it enforced.
+- **Outline to flowchart** (`scripts/outline.py`): write your system as plain text (`input:`, `process:`, `decision:` with `yes:`/`no:`, ...) and get a clean, ready-to-open draw.io file. Needs only Python. See `OUTLINE.md`; there is also a prompt you can give any AI to write the outline from your code.
 - **Starter template** (`templates/starter.drawio`) and a **rulebook** (`SKILL.md` / `AGENTS.md`) for drawing a new flowchart.
 
 ## Requirements
 
-Python 3, Node.js, a Chromium-based browser (Google Chrome, **Brave**, Microsoft Edge or Chromium; found automatically, or set `browserPath` in the config / `FC_BROWSER`), and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
+Python 3, Node.js, a web browser such as Google Chrome, Microsoft Edge (already on Windows) or Brave (Firefox and Safari do not work). Only the optional visual check needs it, not making the chart. The tool finds the browser itself, or you can set `browserPath` in the config / `FC_BROWSER`, and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
+
+## Quick start: make a flowchart of your system
+
+```
+python scripts/outline.py examples/outlines/01-login.txt -o my-flowchart.drawio
+```
+
+Then open `my-flowchart.drawio` in draw.io (https://app.diagrams.net or the desktop app). Write your own outline by following `OUTLINE.md`. The check and the other tools below are optional extras for keeping a flowchart clean as a team.
 
 ## Install
 

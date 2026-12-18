@@ -28,12 +28,17 @@ Works on **uncompressed** `.drawio` files in any repository. One config file per
 
 ## 1. Starting a flowchart for a system that has none
 
-1. Read the code / UI to list the screens and features. Plan **one page per screen or feature**, plus a page 1 overview that links to them.
-2. Copy `<skill>/templates/starter.drawio` into the project and build on it. It shows every shape kind with the right style, a labelled Yes/No decision, and a straight REQUEST/RESPONSE database pair. Save it **uncompressed**.
-3. Draw real steps (what the user does, what the system checks, what is saved), not just screen names. Every decision gets Yes and No. Every input that can fail gets an error output and a way back.
-4. Give every cell a short readable id with a per-section prefix (`a_save`, `d_chk`); pages get stable ids (`page1`, `page2`). Never reuse an id on a page.
-5. Run `dbfix.py`, then `check.py`, then look at screenshots (`check.py --shots N`) before committing.
-6. Check the chart against the real app/UI afterwards. The tool cannot tell whether the steps are true.
+Fastest route (no drawing): write an outline and generate the file. Format and an AI prompt are in `OUTLINE.md`.
+
+1. Read the code / UI to list the screens and features: one page per screen or feature.
+2. Write `outline.txt` (see `OUTLINE.md`; decisions have `yes:`/`no:`, loops use `#id` and `-> #id`).
+3. `python <skill>/scripts/outline.py outline.txt -o flowchart.drawio` (stops with a line number if something cannot be drawn cleanly).
+4. `python <skill>/scripts/init.py flowchart.drawio`, then `python <skill>/scripts/check.py` and look at `--shots 1`.
+5. Edit in draw.io from there. Give new shapes the same style as existing ones (see the drawing rules).
+
+Or draw by hand: copy `<skill>/templates/starter.drawio` and build on it, one page per screen, real steps (what the user does, what the system checks, what is saved), every decision with Yes and No, every input that can fail with an error output and a way back. Give every cell a short readable id (`a_save`, `d_chk`) and pages stable ids (`page1`...).
+
+Either way: run `dbfix.py`, `check.py`, look at screenshots, and compare the chart with the real app before committing. The tool cannot tell whether the steps are true.
 
 ## 2. Drawing rules
 

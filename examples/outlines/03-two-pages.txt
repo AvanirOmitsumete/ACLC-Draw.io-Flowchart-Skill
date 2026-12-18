@@ -1,0 +1,17 @@
+// Two pages joined by an off-page link.
+page: Login
+start: User opens the login page
+input: Enter username and password #credentials
+process: Check the password
+decision: Password correct?
+  yes:
+    link: Dashboard
+  no:
+    output: Show "Wrong password"
+    -> #credentials
+
+page: Dashboard
+start: Dashboard opens
+process: Load the user's tasks
+output: Show the task list
+end: Done
