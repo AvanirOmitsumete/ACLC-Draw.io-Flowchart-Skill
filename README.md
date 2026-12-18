@@ -10,7 +10,7 @@ It is a set of small command-line tools plus a written rulebook. It works with a
 - **Guards:** fails if a page is saved compressed, if a second copy of the chart is out of date, or if any page or cell id disappeared compared with git `HEAD`.
 - **Safe edit tools:** `shift.py` (open up space), `dbfix.py` (straight, parallel REQUEST/RESPONSE database arrows), `sync.py` (keep a second copy identical). They never write an empty or broken file and keep a backup.
 - **Drift report** (`scripts/drift.py`): tells you which flowchart pages are out of date because the system's code changed, and who changed it (people or AI, git records both). Fails in a hook/CI if you want it enforced.
-- **Outline to flowchart** (`scripts/outline.py`): write your system as plain text (`input:`, `process:`, `decision:` with `yes:`/`no:`, ...) and get a clean, ready-to-open draw.io file. Needs only Python, or no install at all with the web page in `docs/index.html`. See `OUTLINE.md`; there is also a prompt you can give any AI to write the outline from your code.
+- **Outline to flowchart** (`scripts/outline.py`): write your system as plain text (`input:`, `process:`, `decision:` with `yes:`/`no:`, ...) and get a clean, ready-to-open draw.io file. Needs only Python, or no install at all with the web page in `docs/index.html`. See `OUTLINE.md`; `scripts/trace.py` checks that every step cites real code, so you can prove the chart matches the system; there is also a prompt you can give any AI to write the outline from your code.
 - **Starter template** (`templates/starter.drawio`) and a **rulebook** (`SKILL.md` / `AGENTS.md`) for drawing a new flowchart.
 
 ## Requirements

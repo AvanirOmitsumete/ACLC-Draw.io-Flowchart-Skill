@@ -79,10 +79,14 @@ Rules: the target must be **above** the jump, must not be a decision (point to t
 
 It stops, with the line number, when a step type is unknown, a decision does not have exactly Yes and No, an id is missing or used twice, a step can never be reached (it follows an `end:`), a tab is used, or an arrow would cross a shape. It refuses to overwrite an existing file unless you pass `--force` (and then keeps a backup).
 
+## Make it match your real system
+
+Put `// src: path/file.py:LINE` on the line above each `process:`, `decision:` and `db:`, then run `python scripts/trace.py my-system.txt --root path/to/project`. It fails if a cited file, line or text does not exist, and lists steps with no source. Then compare the chart with the running app. See `SKILL.md`, "Making the chart match the real system".
+
 ## Let an AI write the outline for you
 
 Paste this to any AI assistant that can read your project, then save its answer as `my-system.txt`:
 
-> Read my project's code. For each screen or feature, write an outline in this exact format, one `page:` per screen: lines of the form `start:`, `input:`, `process:`, `db:`, `output:`, `decision:`, `end:`, `link:`, `-> #id`; indent with 2 spaces; every `decision:` has exactly a `yes:` and a `no:` branch, each with at least one step; put the normal path under `yes:`; use `#name` on a step and `-> #name` to go back to it; a `db:` line goes straight after the `process:` that uses it. Describe what really happens in the code (validation, saves, errors), not just the screen names. Output only the outline.
+> Read my project's code. For each screen or feature, write an outline in this exact format, one `page:` per screen: lines of the form `start:`, `input:`, `process:`, `db:`, `output:`, `decision:`, `end:`, `link:`, `-> #id`; indent with 2 spaces; every `decision:` has exactly a `yes:` and a `no:` branch, each with at least one step; put the normal path under `yes:`; use `#name` on a step and `-> #name` to go back to it; a `db:` line goes straight after the `process:` that uses it. Describe what really happens in the code (validation, saves, errors), not just the screen names; do not invent steps, and if unsure write `// TODO unsure`. Put `// src: path/file:LINE` on the line above every `process:`, `decision:` and `db:`. Output only the outline.
 
 Then run `outline.py` (or paste the outline into `docs/index.html` in a browser, no Python needed), open the file in draw.io, and compare it with your real screens. The tool draws what you write; it cannot know whether the outline is true.

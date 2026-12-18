@@ -40,6 +40,16 @@ Or draw by hand: copy `<skill>/templates/starter.drawio` and build on it, one pa
 
 Either way: run `dbfix.py`, `check.py`, look at screenshots, and compare the chart with the real app before committing. The tool cannot tell whether the steps are true.
 
+## Making the chart match the real system
+
+The generator draws what the outline says; it cannot know if the outline is true. To keep it honest:
+
+1. **Trace, do not guess.** For each screen/feature, follow the real code path from the user action to the end: validation, saves (which table), errors, redirects. Include only what the code does. If you cannot find it, leave it out or mark it `// TODO unsure`, never invent it.
+2. **Cite the code.** Put `// src: path/file.py:LINE` on the line above every `process:`, `decision:` and `db:` (optionally `~ text` that must appear near that line). Both branches of each decision must come from the real code (the else / error path), not from imagination.
+3. **Run `python <skill>/scripts/trace.py outline.txt --root <project>`.** It fails on missing files, wrong line numbers or text that is no longer there, and lists steps with no source. Add `--strict` to require sources everywhere.
+4. **Compare with the running app.** Open the chart next to the real screens and click through the main path and one error path per decision. Fix the outline, regenerate.
+5. **Report to the user** which parts were verified in code, which only in the UI, and which are unsure. Never claim it is exact without steps 1-4.
+
 ## 2. Drawing rules
 
 1. **No diagonals.** Straight, or exactly one bend (L-shape). No Z-shapes: align the shapes instead of adding bends.
