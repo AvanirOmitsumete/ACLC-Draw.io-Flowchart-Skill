@@ -20,6 +20,7 @@ ap.add_argument("--docs-copy")
 ap.add_argument("--loopback-pattern", default="")
 ap.add_argument("--legend-prefix", action="append", default=[])
 ap.add_argument("--playwright-dir", action="append", default=[])
+ap.add_argument("--coarse-watch", action="append", default=[], help="source globs (e.g. 'src/**'): warn when they change after the flowchart was last updated")
 a = ap.parse_args()
 if not os.path.isfile(a.master):
     sys.exit("File not found: %s" % a.master)
@@ -37,6 +38,7 @@ cfg = {
     "minShapeGap": 22,
     "decisionsNeedYesNo": True,
     "playwrightDirs": a.playwright_dir,
+    "coarseWatch": a.coarse_watch,
 }
 with open(cfg_path, "w", encoding="utf-8", newline="\n") as f:
     json.dump(cfg, f, indent=2)

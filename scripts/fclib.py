@@ -25,6 +25,8 @@ DEFAULTS = {
     "decisionsNeedYesNo": True,
     "playwrightDirs": [],
     "browserPath": "",
+    "coarseWatch": [],
+    "coarseIgnore": ["**/*.md", "**/*.drawio", "**/*.lock", "**/package-lock.json", "docs/**", "**/*.txt"],
 }
 
 

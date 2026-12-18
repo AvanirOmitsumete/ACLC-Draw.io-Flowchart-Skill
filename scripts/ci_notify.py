@@ -7,8 +7,9 @@ Needs the `gh` command line tool (already installed on GitHub's runners) and GH_
                  and changed to "all good" when the problem is fixed).
   push to main:  opens ONE issue labelled "flowchart-drift" that mentions the person who
                  pushed (GitHub notifies everyone watching the repository and the people
-                 mentioned). It is updated on later pushes and closed when the flowchart
-                 is back in sync.
+                 mentioned). Later pushes edit that issue in place; it is closed when the
+                 flowchart is back in sync. Works for solo projects that push straight to
+                 the default branch (main, master, ...).
 
 It never exits with an error because of GitHub problems (forks, missing permissions).
 Use --dry-run to print what would be posted.
@@ -99,10 +100,10 @@ def do_push(a, body, problems):
         return
     open_issues = [i["number"] for i in json.loads(out or "[]")]
     if problems:
-        if open_issues:
-            gh(["issue", "comment", str(open_issues[0]), "--body-file", "-"], a.dry_run, body)
+        if open_issues:   # update the one issue in place: no new comment (and no new email) per push
+            gh(["issue", "edit", str(open_issues[0]), "--body-file", "-"], a.dry_run, body)
         else:
-            gh(["issue", "create", "--title", "Flowchart needs updating after a push to main", "--label", LABEL, "--body-file", "-"], a.dry_run, body)
+            gh(["issue", "create", "--title", "Flowchart needs updating after a push", "--label", LABEL, "--body-file", "-"], a.dry_run, body)
     else:
         for n in open_issues:
             gh(["issue", "comment", str(n), "--body-file", "-"], a.dry_run, body)
@@ -127,6 +128,15 @@ def main():
     bi, bd = rc(a.integrity_rc) != 0, rc(a.drift_rc) != 0
     problems = bi or bd
     body = build(a, bi, bd)
+    if problems:   # visible on the run page even if nobody gets an email
+        print("::warning title=Flowchart notice::The flowchart is out of date or broken. Nothing is blocked. See %s" % a.docs)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write(body.replace(MARK, "") + "\n")
+        except OSError:
+            pass
     if a.event == "pr":
         if not a.pr:
             sys.exit("--pr is needed for --event pr")

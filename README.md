@@ -61,16 +61,21 @@ python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 
 Only draw.io files. The drawing rules are conventions (adjustable in the config), not a standard. The check cannot tell whether the steps are true to your system; always compare with the real app. The check runs in the draw.io viewer, which can differ slightly from the desktop app.
 
-## Optional: for teams on GitHub (flowchart notice)
+## Optional: get a notice when the flowchart is out of date or broken
 
-**Students and solo users can skip this section.** Nothing here runs unless you copy the example file into your own project; the tool works fully without it.
+**You can skip this section.** Nothing here runs unless you set it up, and the tool works fully without it. Everything below only **notifies**; none of it ever blocks a commit, a push or a merge, and none of it asks questions. It works for solo projects and for projects where everything goes straight to `main` (no branches, no pull requests).
 
-If a team wants GitHub to tell everyone when the flowchart is out of date or broken, copy `examples/github-action-flowchart-drift.yml` to `.github/workflows/` in your project. It **never fails a build and never blocks a merge**; it only sends a notice:
+**1. On your own computer, after every commit (one command):**
+```
+python scripts/install_hook.py
+```
+If the flowchart is out of date or broken you see a boxed notice right after `git commit`. If everything is fine you see nothing. Each person runs this once in their own copy. Remove it with `--uninstall`.
 
-- on a **pull request**: one comment on the pull request, updated as people push and changed to "all good" when fixed;
-- on a **push to main**: one issue labelled `flowchart-drift` that mentions the person who pushed (everyone watching the repository is notified). It closes itself when the flowchart is back in sync.
+**2. On GitHub, after every push to your default branch (`main`, `master`, ...) and on pull requests:** copy `examples/github-action-flowchart-drift.yml` to `.github/workflows/` in your project. You get a yellow warning on the Actions run page, plus one issue labelled `flowchart-drift` that mentions the person who pushed (updated on later pushes, closed when fixed). On a pull request it posts one comment instead. Set the repository variable `FLOWCHART_NOTIFY` (for example `@alice @bob`) to mention extra people.
 
-Set the repository variable `FLOWCHART_NOTIFY` (for example `@alice @bob`) to mention extra people. It never asks anything.
+**How does it know the flowchart is "not updated"?** Two ways, pick one in `flowchart.config.json`:
+- **Simple (best for beginners):** `"coarseWatch": ["src/**"]` (or `python scripts/init.py my.drawio --coarse-watch "src/**"`). It warns when those code files changed after the flowchart file was last committed. To clear the notice, update the flowchart and commit it. There is nothing to mark.
+- **Precise (teams):** a map of code files to flowchart pages, see `AGENTS.md` section 6 (`drift.py`).
 
 ## License
 

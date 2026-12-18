@@ -13,6 +13,9 @@ last confirmed to match the code.
   python drift.py --mark-unmapped  # accept the list of changed files no page describes
   python drift.py --init           # write starter flowchart.map.json (edit it!)
 
+No map? Put "coarseWatch": ["src/**"] in flowchart.config.json for a simple rule: warn when
+that code changed after the flowchart file was last committed (no marking needed).
+
 Files (names can be changed in flowchart.config.json: "driftMap", "driftState"):
   flowchart.map.json     {"watch": [globs of source folders], "ignore": [globs],
                           "pages": {"page2": {"paths": [globs]}, ...}}
@@ -110,6 +113,38 @@ def have_commit(cfg, sha):
     return bool(sha) and subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=cfg["root"], capture_output=True).returncode == 0
 
 
+def coarse(cfg, a):
+    """Simple mode for projects without a page map: warn when watched code changed
+    after the last commit that touched the flowchart file."""
+    watch = matcher(cfg["coarseWatch"])
+    ignore = matcher(cfg.get("coarseIgnore", []))
+    base = git(cfg, "log", "-1", "--format=%H", "--", cfg["master"], check=False).strip()
+    if not base:
+        files = [f for f in git(cfg, "ls-files").split("\n") if f and watch(f) and not ignore(f)]
+        msg = "The flowchart file has never been committed, and %d watched code file(s) exist." % len(files)
+        bad = bool(files)
+        info = dict(status="no-flowchart-commit", files=files[:12], commits=[])
+    else:
+        files = [f for f in changed_since(cfg, base) if watch(f) and not ignore(f)]
+        bad = bool(files)
+        when = git(cfg, "log", "-1", "--format=%h %ad", "--date=short", base, check=False).strip()
+        msg = "Code changed in %d file(s) since the flowchart was last updated (%s)." % (len(files), when)
+        info = dict(status="drifted" if bad else "ok", base=base[:8], files=files[:12], commits=commits_for(cfg, base, files))
+    if a.json:
+        print(json.dumps(dict(mode="coarse", pages=[info] if bad else [], message=msg if bad else "ok"), indent=2))
+    elif not bad:
+        print("OK: no watched code changed since the flowchart was last updated.")
+    else:
+        print("\nFLOWCHART MAY BE OUT OF DATE\n" + msg)
+        for f in info["files"][:12]:
+            print("    changed: " + f)
+        for c in info["commits"][:8]:
+            print("    %s  %s  %s  %s" % (c[0], c[2], c[1], c[3]))
+        print("\nOpen the flowchart, update what changed, and commit it. (This is only a notice.)")
+    if a.fail and bad:
+        sys.exit(1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fail", action="store_true")
@@ -136,6 +171,8 @@ def main():
         return
 
     m = load_json(map_path, None)
+    if m is None and cfg.get("coarseWatch"):
+        return coarse(cfg, a)
     if m is None:
         sys.exit("No %s. Run: python drift.py --init" % os.path.basename(map_path))
     state = load_json(state_path, {})

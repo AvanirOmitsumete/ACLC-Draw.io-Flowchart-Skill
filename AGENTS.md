@@ -99,3 +99,5 @@ People and AI assistants change the system without touching the flowchart. `scri
 - Drift cannot tell whether a change really affects the flow (a CSS tweak flags a page too). It tells you where to look; a person or the AI decides, then marks.
 
 For AI agents: when asked to "sync the flowchart", run `drift.py --json`, handle each drifted page as above, never `--mark` a page you have not actually reviewed, and report which pages you changed and which you only reviewed.
+
+Notices without pull requests (solo / everything on `main`): `python <skill>/scripts/install_hook.py` prints a notice after each commit when the flowchart is out of date or broken (never blocks). For projects without a page map set `"coarseWatch": ["src/**"]` in `flowchart.config.json`: it warns when that code changed after the flowchart file was last committed. `examples/github-action-flowchart-drift.yml` does the same on GitHub for pushes to the default branch (issue + warning) and pull requests (comment). All of these only notify.

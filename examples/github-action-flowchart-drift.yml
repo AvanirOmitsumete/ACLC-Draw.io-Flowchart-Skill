@@ -1,7 +1,9 @@
-# Tells the team when the flowchart is out of date or broken. It NEVER fails a build or blocks a merge.
+# Tells you when the flowchart is out of date or broken. It NEVER fails a build or blocks a merge.
+# Works with or without pull requests (solo projects that push straight to the default branch are fine):
 #  - pull request: one comment on the pull request (updated on each push, and set to "all good" when fixed)
-#  - push to main: one issue labelled "flowchart-drift" that mentions the person who pushed
-#    (everyone watching the repository is notified); closed automatically when the chart is back in sync.
+#  - push to the default branch (main, master, ...): one issue labelled "flowchart-drift" that mentions the
+#    person who pushed, updated in place on later pushes and closed when the chart is back in sync
+#  - both: a yellow warning on the Actions run page and a summary, even if nobody gets an email
 # Optional repository variable FLOWCHART_NOTIFY (Settings > Secrets and variables > Actions > Variables):
 # extra people to mention, for example "@alice @bob".
 name: Flowchart notice
@@ -9,7 +11,6 @@ name: Flowchart notice
 on:
   pull_request:
   push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -18,6 +19,8 @@ permissions:
 
 jobs:
   flowchart:
+    # pull requests, and pushes to the repository's default branch only
+    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -33,7 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: Get the flowchart tool (pinned release)
-        run: git clone --depth 1 --branch v1.5 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
+        run: git clone --depth 1 --branch v1.6 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
 
       # Both checks only record their result; this step always succeeds.
       - name: Run the flowchart checks
