@@ -55,3 +55,7 @@ Only draw.io files. The drawing rules are conventions (adjustable in the config)
 ## License
 
 MIT, see `LICENSE`.
+
+## Pull-request check (GitHub Actions)
+
+Example workflow that blocks a pull request when mapped code changed but the flowchart page was not reviewed and marked, or when the flowchart file itself is broken: see `examples/github-action-flowchart-drift.yml`. Copy it to `.github/workflows/` in your project and change the tag.

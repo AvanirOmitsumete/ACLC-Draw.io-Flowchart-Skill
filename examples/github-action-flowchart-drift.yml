@@ -1,0 +1,35 @@
+name: Flowchart drift
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  flowchart:
+    runs-on: ubuntu-latest
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      ALLOW_REMOVAL: ${{ contains(github.event.pull_request.labels.*.name, 'flowchart-allow-removal') && '--allow-removal' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get the flowchart tool (pinned release)
+        run: git clone --depth 1 --branch v1.2 https://github.com/AvanirOmitsumete/ACLC-Draw.io-Flowchart-Skill.git "$RUNNER_TEMP/flowchart-tool"
+
+      # File is valid and uncompressed, docs copy identical, no page or cell id removed
+      # compared with the target branch. Add the label "flowchart-allow-removal" to a PR
+      # that deliberately deletes flowchart cells.
+      - name: Flowchart file is intact
+        run: python "$RUNNER_TEMP/flowchart-tool/scripts/check.py" --quick --against "origin/$BASE_REF" $ALLOW_REMOVAL
+
+      # Every flowchart page whose source files changed was reviewed and marked.
+      - name: Flowchart matches the code
+        run: python "$RUNNER_TEMP/flowchart-tool/scripts/drift.py" --fail

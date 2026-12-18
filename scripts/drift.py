@@ -16,10 +16,11 @@ last confirmed to match the code.
 Files (names can be changed in flowchart.config.json: "driftMap", "driftState"):
   flowchart.map.json     {"watch": [globs of source folders], "ignore": [globs],
                           "pages": {"page2": {"paths": [globs]}, ...}}
-  flowchart.synced.json  {"page2": "<commit sha>", ...}   written by --mark
+  flowchart.synced.json  {"page2": {"sha": ..., "hash": ...}, ...}  written by --mark. The hash of the files
+                          decides whether a page is in sync (survives squash/rebase); the sha only shows what changed.
 """
 import argparse
-import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -86,6 +87,29 @@ def dirty_files(cfg):
     return {l[3:].strip().strip('"') for l in out.splitlines()}
 
 
+def file_hashes(cfg, ignore):
+    """{path: git blob hash of the working-tree content} for tracked + new files."""
+    names = [f for f in git(cfg, "ls-files", "-co", "--exclude-standard").split("\n") if f and not ignore(f)]
+    names = [f for f in names if os.path.isfile(os.path.join(cfg["root"], f))]
+    if not names:
+        return {}
+    r = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=cfg["root"], input="\n".join(names) + "\n",
+                       capture_output=True, text=True, encoding="utf-8")
+    return dict(zip(names, r.stdout.split()))
+
+
+def combine(hashes, pred):
+    h = hashlib.sha1()
+    for p in sorted(hashes):
+        if pred(p):
+            h.update(("%s:%s\n" % (p, hashes[p])).encode())
+    return h.hexdigest()
+
+
+def have_commit(cfg, sha):
+    return bool(sha) and subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=cfg["root"], capture_output=True).returncode == 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fail", action="store_true")
@@ -120,44 +144,57 @@ def main():
     ignore = matcher(m.get("ignore", []))
     watch = matcher(m.get("watch", ["**"]))
     page_match = {pid: matcher(v.get("paths", [])) for pid, v in m.get("pages", {}).items()}
+    allmapped = matcher([g for v in m.get("pages", {}).values() for g in v.get("paths", [])])
+    hashes = file_hashes(cfg, ignore)
+    is_unmapped = lambda f: watch(f) and not allmapped(f)
+
+    def entry(v):  # old state files stored just a sha string
+        return v if isinstance(v, dict) else {"sha": v, "hash": None}
 
     if a.mark or a.mark_all or a.mark_unmapped:
         targets = page_ids if a.mark_all else (a.mark or [])
         for t in targets:
             if t not in page_match:
                 sys.exit("Unknown page id in the map: %s" % t)
-        bad = [f for f in dirty_files(cfg) if any(page_match[t](f) for t in targets) and not ignore(f)]
+        bad = [f for f in dirty_files(cfg) if (any(page_match[t](f) for t in targets) or ((a.mark_all or a.mark_unmapped) and is_unmapped(f))) and not ignore(f)]
         if bad and not a.force:
             sys.exit("Uncommitted changes in files these pages describe:\n  %s\nCommit them first (or use --force)." % "\n  ".join(bad[:10]))
         for t in targets:
-            state[t] = head
+            state[t] = {"sha": head, "hash": combine(hashes, page_match[t])}
         if a.mark_all or a.mark_unmapped:
-            state["_unmapped"] = head
+            state["_unmapped"] = {"sha": head, "hash": combine(hashes, is_unmapped)}
         with open(state_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(dict(sorted(state.items())), f, indent=2); f.write("\n")
         print("marked %d page(s)%s as matching the code at %s" % (len(targets), " + unmapped list" if (a.mark_all or a.mark_unmapped) else "", head[:8]))
         return
 
-    report, unmapped_all = [], set()
+    report = []
     for pid, pm in page_match.items():
-        base = state.get(pid)
-        if not base:
+        st = state.get(pid)
+        if not st:
             report.append(dict(page=pid, status="never-marked", files=[], commits=[]))
             continue
-        if subprocess.run(["git", "cat-file", "-e", base + "^{commit}"], cwd=cfg["root"], capture_output=True).returncode != 0:
-            report.append(dict(page=pid, status="unknown-commit", base=base, files=[], commits=[]))
-            continue
-        files = [f for f in changed_since(cfg, base) if pm(f) and not ignore(f)]
-        if files:
-            report.append(dict(page=pid, status="drifted", base=base[:8], files=files, commits=commits_for(cfg, base, files)))
-    # source files that no page describes: compared with the "_unmapped" marker
-    ubase = state.get("_unmapped")
-    if ubase and subprocess.run(["git", "cat-file", "-e", ubase + "^{commit}"], cwd=cfg["root"], capture_output=True).returncode == 0:
-        allmapped = matcher([g for v in m.get("pages", {}).values() for g in v.get("paths", [])])
-        for f in changed_since(cfg, ubase):
-            if watch(f) and not ignore(f) and not allmapped(f):
-                unmapped_all.add(f)
-    unmapped = sorted(unmapped_all)
+        st = entry(st)
+        cur = combine(hashes, pm)
+        if st["hash"] and st["hash"] == cur:
+            continue  # content identical to what was reviewed: in sync, whatever the history did
+        if have_commit(cfg, st["sha"]):
+            files = [f for f in changed_since(cfg, st["sha"]) if pm(f) and not ignore(f)]
+            if not files and not st["hash"]:
+                continue  # old-format entry, nothing changed since its commit
+            report.append(dict(page=pid, status="drifted", base=st["sha"][:8], files=files, commits=commits_for(cfg, st["sha"], files)))
+        else:
+            report.append(dict(page=pid, status="drifted", base=(st["sha"] or "?")[:8], files=sorted(f for f in hashes if pm(f)), commits=[],
+                               note="the commit it was last checked at is gone (squash/rebase); showing all files this page describes"))
+    unmapped = []
+    ust = state.get("_unmapped")
+    if ust:
+        ust = entry(ust)
+        if not (ust["hash"] and ust["hash"] == combine(hashes, is_unmapped)):
+            if have_commit(cfg, ust["sha"]):
+                unmapped = sorted(f for f in changed_since(cfg, ust["sha"]) if f in hashes and is_unmapped(f))
+            else:
+                unmapped = sorted(f for f in hashes if is_unmapped(f))
     unreg = [p for p in page_ids if p not in page_match]
 
     if a.json:
@@ -168,10 +205,10 @@ def main():
         for r in report:
             if r["status"] == "never-marked":
                 print("\n%s: never marked. Review it, then: drift.py --mark %s" % (r["page"], r["page"]))
-            elif r["status"] == "unknown-commit":
-                print("\n%s: last-synced commit %s is not in this clone (history rewritten?). Review, then --mark." % (r["page"], r["base"][:8]))
             else:
                 print("\n%s: OUT OF DATE (code changed since %s)" % (r["page"], r["base"]))
+                if r.get("note"):
+                    print("    note: " + r["note"])
                 for f in r["files"][:12]:
                     print("    changed: " + f)
                 if len(r["files"]) > 12:
