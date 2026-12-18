@@ -14,7 +14,7 @@ It is a set of small command-line tools plus a written rulebook. It works with a
 
 ## Requirements
 
-Python 3, Node.js, Google Chrome, and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
+Python 3, Node.js, a Chromium-based browser (Google Chrome, **Brave**, Microsoft Edge or Chromium; found automatically, or set `browserPath` in the config / `FC_BROWSER`), and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
 
 ## Install
 
@@ -46,7 +46,7 @@ python /path/to/ACLC-Draw.io-Flowchart-Skill/scripts/check.py
 
 `flowchart.map.json` / `flowchart.synced.json` belong to `drift.py` (see `AGENTS.md`, section 6).
 
-`flowchart.config.json` keys: `master` (the file you edit), `docsCopy` (optional identical second copy), `baseline`, `loopbackIdPattern`, `legendIdPrefixes`, `minLastSegment`, `minFirstSegment`, `minShapeGap`, `decisionsNeedYesNo`, `playwrightDirs`. See `SKILL.md` for details and `FINDINGS.md` for what each finding means.
+`flowchart.config.json` keys: `master` (the file you edit), `docsCopy` (optional identical second copy), `baseline`, `loopbackIdPattern`, `legendIdPrefixes`, `minLastSegment`, `minFirstSegment`, `minShapeGap`, `decisionsNeedYesNo`, `playwrightDirs`, `browserPath`. See `SKILL.md` for details and `FINDINGS.md` for what each finding means.
 
 ## Limits
 

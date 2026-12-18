@@ -8,7 +8,7 @@
   python check.py --allow-removal  # you really did delete cells or pages
   python check.py --update-baseline  # accept the current findings (see SKILL.md)
 
-Needs for the visual checks: Node, Chrome, Playwright (one-time `npm install`
+Needs for the visual checks: Node, a Chromium-based browser (Chrome, Brave, Edge), Playwright (one-time `npm install`
 in the skill folder), and internet access (the draw.io viewer is loaded from
 viewer.diagrams.net).
 """
@@ -90,6 +90,8 @@ def build_html(master_text, outdir):
 def run_node(script, cfg, outdir, idx, cfgfile=None):
     args = ["node", os.path.join(HERE, script), cfg["root"], outdir] + ([cfgfile] if cfgfile else []) + [str(i) for i in idx]
     env = dict(os.environ, FC_PW_DIRS=os.pathsep.join(cfg["playwrightDirs"]))
+    if cfg.get("browserPath") and not env.get("FC_BROWSER"):
+        env["FC_BROWSER"] = os.path.join(cfg["root"], cfg["browserPath"]) if not os.path.isabs(cfg["browserPath"]) else cfg["browserPath"]
     r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", env=env)
     if r.returncode != 0:
         sys.exit("node %s failed:\n%s\n%s" % (script, r.stdout, r.stderr))

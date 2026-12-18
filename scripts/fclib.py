@@ -24,6 +24,7 @@ DEFAULTS = {
     "minShapeGap": 22,
     "decisionsNeedYesNo": True,
     "playwrightDirs": [],
+    "browserPath": "",
 }
 
 

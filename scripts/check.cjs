@@ -12,7 +12,7 @@ const CFG=JSON.parse(require('fs').readFileSync(process.argv[4],'utf8'));
 const { chromium } = loadPlaywright(ROOT);
 (async()=>{
   const S=process.argv[3]; const which=process.argv.slice(5).map(Number);
-  const b=await chromium.launch({channel:'chrome',headless:true});
+  const b=await chromium.launch(require('./browser.cjs').launchOptions());
   for(const n of which){
     const pg=await b.newPage({viewport:{width:1600,height:1000}});
     const f=`${S}/p${String(n).padStart(2,'0')}.html`;
