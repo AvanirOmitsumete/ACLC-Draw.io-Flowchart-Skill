@@ -31,6 +31,13 @@ Making a flowchart of your system has two parts:
 
 The scripts cannot read your code and understand it, so **the tool cannot know that an outline is true**. That is why every step gets a `// src: path/file:LINE` comment above it: you (or `trace.py`) can open that line and see the chart is right. Before you trust a chart, click through the running app and compare. See `OUTLINE.md`, "Make it match your real system".
 
+## Good to know
+
+- **How to ask an AI.** Open your project in your AI coding assistant (with this skill loaded or copied in) and say, for example: *"Make a flowchart of this system using the drawio-flowchart skill. Cite the code for every step and run trace.py."* Then open the `.drawio` file and compare it with the running app.
+- **Treat the result as a first draft.** It is only as good as the reading of the code. Check the `// src:` lines and click through the real app.
+- **Limits of the generator.** The chart gets wide when there are many decisions (each No branch gets its own column). A jump back (`-> #id`) works only from the first step of a branch and cannot point at a decision. Only one `db:` per process step. When something cannot be drawn cleanly, the tool stops and gives a line number instead of drawing a mess.
+- **How much it has been tested.** It has been used on one real project (a school scheduling system) and on four small example outlines. It has not yet been tried on many different systems, so report anything that draws badly.
+
 ## Requirements
 
 Python 3, Node.js, a web browser such as Google Chrome, Microsoft Edge (already on Windows) or Brave (Firefox and Safari do not work). Only the optional visual check needs it, not making the chart. The tool finds the browser itself, or you can set `browserPath` in the config / `FC_BROWSER`, and internet access (the check loads the draw.io viewer from `viewer.diagrams.net`).
